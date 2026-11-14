@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import { db } from '#config/database.js';
 import { users } from '#model/user.model.js';
 import { eq } from 'drizzle-orm';
+import { comparePassword } from '#utils/auth.js';
 
 export const hashPassword = async password => {
   try {
@@ -46,6 +47,34 @@ export const createUser = async ({ email, password, name, role }) => {
     return User;
   } catch (error) {
     logger.error('Error creating user', error);
+    throw error;
+  }
+};
+
+export const loginUser = async ({ email, password }) => {
+  try {
+    const [user] = await db
+      .select({
+        id: users.id,
+        email: users.email,
+        password: users.password,
+        role: users.role,
+      })
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1);
+
+    if (!user || !(await comparePassword(password, user.password))) {
+      throw new Error('Invalid credentials');
+    }
+    logger.info('User logged in successfully with user email:', user.email);
+    return {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+    };
+  } catch (error) {
+    logger.error('Error logging in, PLease try after some time');
     throw error;
   }
 };

@@ -1,6 +1,6 @@
 import logger from '#config/logger.js';
-import { registerSchema } from '#validations/auth.validation.js';
-import { createUser } from '#services/auth.services.js';
+import { registerSchema, loginSchema } from '#validations/auth.validation.js';
+import { createUser, loginUser } from '#services/auth.services.js';
 import { generateToken } from '#utils/auth.js';
 import { cookies } from '#utils/cookies.js';
 
@@ -32,5 +32,38 @@ export const register = async (req, res, next) => {
       return res.status(409).json({ error: 'User email already exists' });
     }
     next(error);
+  }
+};
+
+export const login = async (req, res, next) => {
+  try {
+    const validateUser = loginSchema.safeParse(req.body);
+    if (!validateUser.success) {
+      return res.status(400).json({
+        error: 'Validation failed',
+        details: validateUser.error,
+      });
+    }
+
+    const user = await loginUser(validateUser.data);
+    const token = generateToken().sign({
+      id: user.id,
+      email: user.email,
+      role: user.role,
+    });
+    cookies.set(res, 'token', token);
+    return res.status(200).json({
+      message: 'Login successful',
+      user,
+    });
+  } catch (error) {
+    if (error.message === 'Invalid credentials') {
+      return res.status(401).json({
+        error: 'Invalid email or password',
+      });
+    }
+
+    logger.error('Error logging in', error);
+    return next(error);
   }
 };
