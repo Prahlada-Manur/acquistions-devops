@@ -1,6 +1,6 @@
 import logger from '#config/logger.js';
 import { registerSchema, loginSchema } from '#validations/auth.validation.js';
-import { createUser, loginUser } from '#services/auth.services.js';
+import { createUser, getUsers, loginUser } from '#services/auth.services.js';
 import { generateToken } from '#utils/auth.js';
 import { cookies } from '#utils/cookies.js';
 
@@ -64,6 +64,17 @@ export const login = async (req, res, next) => {
     }
 
     logger.error('Error logging in', error);
+    return next(error);
+  }
+};
+export const listUsers = async (req, res, next) => {
+  try {
+    const users = await getUsers();
+    return res
+      .status(200)
+      .json({ message: 'Successfully fetched all the users', data: [users] });
+  } catch (error) {
+    logger.error('Failed to list users', error);
     return next(error);
   }
 };
